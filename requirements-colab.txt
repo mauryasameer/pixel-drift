@@ -1,0 +1,3 @@
+# Use Colab's preinstalled CUDA build of TensorFlow.
+meerax[llm,vision]==1.4.0
+tensorflow_examples @ git+https://github.com/tensorflow/examples.git

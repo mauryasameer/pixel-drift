@@ -21,6 +21,9 @@ pip install -r requirements.txt
 Place two unpaired grayscale image domains in `src/data/domain_x` and `src/data/domain_y`
 (gitignored — not included in this repo).
 
+To use the public CycleGAN Apple-to-Orange training images, run `python -m scripts.fetch_data`.
+Add `--force` to download the reference images again.
+
 ## Usage
 
 ```bash
@@ -33,12 +36,14 @@ Flags:
 |---|---|---|
 | `--domain-x-dir` | `src/data/domain_x` | First image domain |
 | `--domain-y-dir` | `src/data/domain_y` | Second image domain |
+| `--fetch-data` | Off | Download Apple-to-Orange training images for missing domains |
 | `--image-size` | `256` | Square image size images are resized to; must be a multiple of 256 (the pix2pix U-Net downsamples 8x) |
 | `--epochs` | `10` | Training epochs (notebook's original scale was 500) |
 | `--checkpoint-dir` | `checkpoints` | Where to save/resume TensorFlow checkpoints |
 | `--checkpoint-interval` | `5` | Save a checkpoint every N epochs |
 | `--sample-interval` | `5` | Generate a sample grid + LLM commentary every N epochs |
 | `--llm-provider` | `ollama` | Commentary backend: `ollama` / `claude` / `openai` |
+| `--skip-llm` | Off | Train and save checkpoints without commentary or an HTML report |
 | `--output` | `reports/model_report.html` | Report output path |
 
 Output is a single HTML report with one section per sampled epoch: current losses
@@ -46,6 +51,19 @@ Output is a single HTML report with one section per sampled epoch: current losse
 qualitative description of translation quality.
 
 Training auto-resumes from the latest checkpoint in `--checkpoint-dir` if one exists.
+
+## Colab GPU
+
+Train on a Google Colab GPU from your laptop with [phantomgpu](https://github.com/mauryasameer/phantomgpu) (v0.2, in development). Run this command from a fresh checkout.
+
+```bash
+phantomgpu run --gpu t4 -m --requirements requirements-colab.txt \
+  --exclude 'src/data/**' --fetch checkpoints src.app -- \
+  --epochs 5 --fetch-data --skip-llm
+```
+
+`--fetch-data` downloads the training images inside the Colab runtime before training begins.
+The default checkpoint schedule saves at epoch 5.
 
 ## Architecture
 
@@ -79,6 +97,6 @@ controls.
 pytest tests/ -v
 ```
 
-16 tests, zero real network/LLM/TensorFlow-training calls beyond tiny synthetic smoke tests
-(one of which — `test_fit_with_real_factory_one_epoch`, marked `slow` — builds the real
-`Pix2PixGeneratorFactory` U-Net for one full training step).
+The suite uses no live network or LLM calls. Training tests use tiny synthetic datasets.
+`test_fit_with_real_factory_one_epoch`, marked `slow`, builds the real
+`Pix2PixGeneratorFactory` U-Net for one full training step.

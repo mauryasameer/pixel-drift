@@ -1,4 +1,12 @@
+import subprocess
+import sys
+from io import BytesIO
+from pathlib import Path
+from urllib import request
+from zipfile import ZipFile
+
 import numpy as np
+import pytest
 import tensorflow as tf
 from meerax.llm.base import LLMResponse
 from PIL import Image
@@ -34,6 +42,18 @@ def _write_domain(directory, count=3, size=8):
         Image.fromarray(array, mode="L").save(directory / f"img{i}.png")
 
 
+def test_app_cli_help_from_repository_root():
+    result = subprocess.run(
+        [sys.executable, "-m", "src.app", "--help"],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "--fetch-data" in result.stdout
+    assert "--skip-llm" in result.stdout
+
+
 def test_pipeline_writes_report_and_checkpoint(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "FACTORY_CLS", _StubFactory)
     monkeypatch.setitem(app.LLM_PROVIDERS, "ollama", _StubLLM)
@@ -66,3 +86,40 @@ def test_pipeline_writes_report_and_checkpoint(tmp_path, monkeypatch):
     html = output_path.read_text()
     assert "Epoch 1" in html
     assert "stub commentary" in html
+
+
+def test_pipeline_fetches_data_and_trains_without_llm(tmp_path, monkeypatch):
+    image = BytesIO()
+    Image.new("RGB", (8, 8)).save(image, format="JPEG")
+    download = BytesIO()
+    with ZipFile(download, "w") as archive:
+        archive.writestr("apple2orange/trainA/apple.jpg", image.getvalue())
+        archive.writestr("apple2orange/trainB/orange.jpg", image.getvalue())
+
+    def reject_narrative(*args, **kwargs):
+        pytest.fail("Training-only mode invoked narrative code")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(request, "urlopen", lambda *args, **kwargs: BytesIO(download.getvalue()))
+    monkeypatch.setattr(app, "FACTORY_CLS", _StubFactory)
+    monkeypatch.setitem(app.LLM_PROVIDERS, "ollama", reject_narrative)
+    monkeypatch.setattr(app, "generate_commentary", reject_narrative)
+
+    exit_code = app.main(
+        [
+            "--fetch-data",
+            "--skip-llm",
+            "--epochs",
+            "1",
+            "--checkpoint-interval",
+            "1",
+            "--sample-interval",
+            "1",
+        ]
+    )
+
+    assert exit_code == 0
+    assert (tmp_path / "src/data/domain_x/apple.jpg").is_file()
+    assert (tmp_path / "src/data/domain_y/orange.jpg").is_file()
+    assert (tmp_path / "checkpoints/ckpt-1.index").is_file()
+    assert not (tmp_path / "reports").exists()
