@@ -23,6 +23,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Added a Colab requirements file that uses the runtime's TensorFlow build.
+- Added a fetch script for the public CycleGAN Apple-to-Orange training images and a `--fetch-data` option to fetch them before training.
+- Added `--skip-llm` for training and checkpointing without commentary or an HTML report.
+
 ## [0.1.0] - 2026-08-26
 
 ### Added
